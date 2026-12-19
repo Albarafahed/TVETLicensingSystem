@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,7 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TVETLicensing.Domain\TVETLicensing.Domain.csproj" />
-    <ProjectReference Include="..\..\Shared\TVETLicensing.Contracts\TVETLicensing.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
