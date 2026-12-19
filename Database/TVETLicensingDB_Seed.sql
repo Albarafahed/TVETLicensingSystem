@@ -1,6 +1,6 @@
 /* =====================================================================
    TVETLicensingDB - Seed v3 (realistic Arabic/English test data)
-   Run AFTER the v2 create script on an EMPTY database.
+   Run AFTER TVETLicensingDB.sql on an EMPTY database (not idempotent).
    No users are seeded: create the first admin via POST /api/Auth/Register.
    ===================================================================== */
 
@@ -33,24 +33,20 @@ INSERT INTO dbo.Permissions (Code, Description) VALUES
 (N'User.Manage',          N'إدارة المستخدمين والصلاحيات'),
 (N'Audit.View',           N'عرض سجل التدقيق');
 
--- Admin: كل الصلاحيات
 INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT r.RoleId, p.PermissionId FROM dbo.Roles r CROSS JOIN dbo.Permissions p WHERE r.Code = N'Admin';
 
--- Manager
 INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT r.RoleId, p.PermissionId FROM dbo.Roles r JOIN dbo.Permissions p ON 1 = 1
 WHERE r.Code = N'Manager'
   AND p.Code IN (N'Institute.View', N'Institute.Manage', N'Program.Manage', N'Trainee.Manage',
                  N'Certificate.Issue', N'Certificate.Accredit', N'Fee.Manage', N'Report.View');
 
--- Staff
 INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT r.RoleId, p.PermissionId FROM dbo.Roles r JOIN dbo.Permissions p ON 1 = 1
 WHERE r.Code = N'Staff'
   AND p.Code IN (N'Institute.View', N'Trainee.Manage', N'Certificate.Issue', N'Report.View');
 
--- Viewer
 INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT r.RoleId, p.PermissionId FROM dbo.Roles r JOIN dbo.Permissions p ON 1 = 1
 WHERE r.Code = N'Viewer'
@@ -85,7 +81,7 @@ INSERT INTO dbo.TrainingPrograms (Code, Name, NameEn, ProgramType, DurationHours
 (N'PC-CRS-2026',  N'دورة الحاسوب الأساسي',                    N'Basic Computer Skills Course',                N'Course',   60, '2026-10-01', '2026-12-15', 1);
 
 -- ---------------------------------------------------------------------
--- 4. Institute ↔ Program licenses
+-- 4. Institute <-> Program licenses
 -- ---------------------------------------------------------------------
 INSERT INTO dbo.InstitutePrograms (InstituteId, ProgramId, LicenseDate, ExpiryDate, MaxCapacity, IsActive) VALUES
 ((SELECT InstituteId FROM dbo.Institutes WHERE LicenseNumber=N'LIC-2026-001'),
@@ -130,14 +126,14 @@ INSERT INTO dbo.TrainerPrograms (TrainerId, InstituteProgramId) VALUES
 -- 6. Trainees
 -- ---------------------------------------------------------------------
 INSERT INTO dbo.Trainees (NationalNo, FullName, DateOfBirth, Gender, Address, Phone, Email) VALUES
-(N'1001001001', N'أحمد محمد علي المقطري',        '2001-04-12', N'Male',   N'الحي الغربي - شارع النصر',   N'777111222', N'ahmed.m@example.com'),
-(N'1001001002', N'فاطمة سعيد أحمد الزبيري',      '2000-11-03', N'Female', N'شارع تعز - جوار المسجد',     N'777222333', N'fatima.z@example.com'),
-(N'1001001003', N'عبدالرحمن خالد صالح الحميري',  '1999-07-25', N'Male',   N'حي السلام - مبنى 8',         N'777333444', NULL),
-(N'1001001004', N'مريم عبدالله يحيى الصلاحي',    '2003-01-18', N'Female', N'شارع العدين - الدور الثاني', N'777444555', N'maryam.s@example.com'),
-(N'1001001005', N'يوسف عادل قاسم الأغبري',       '2002-05-09', N'Male',   N'حي الثورة - شارع 14',        N'777555666', NULL),
-(N'1001001006', N'نجلاء أحمد الشامي',            '2002-09-30', N'Female', N'حي الجامعة - شارع 22',      N'777666777', N'najla.sh@example.com'),
-(N'1001001007', N'محمد صادق الروداني',           '1998-02-14', N'Male',   N'شارع الستين - مبنى 3',      N'777777888', NULL),
-(N'1001001008', N'لبنى حسين المقرمي',            '2004-06-01', N'Female', N'حي السبعين - شارع 9',       N'777888999', N'lubna.m@example.com'),
+(N'1001001001', N'أحمد محمد علي المقطري',        '2001-04-12', N'Male',   N'الحي الغربي - شارع النصر',    N'777111222', N'ahmed.m@example.com'),
+(N'1001001002', N'فاطمة سعيد أحمد الزبيري',      '2000-11-03', N'Female', N'شارع تعز - جوار المسجد',      N'777222333', N'fatima.z@example.com'),
+(N'1001001003', N'عبدالرحمن خالد صالح الحميري',  '1999-07-25', N'Male',   N'حي السلام - مبنى 8',          N'777333444', NULL),
+(N'1001001004', N'مريم عبدالله يحيى الصلاحي',    '2003-01-18', N'Female', N'شارع العدين - الدور الثاني',  N'777444555', N'maryam.s@example.com'),
+(N'1001001005', N'يوسف عادل قاسم الأغبري',       '2002-05-09', N'Male',   N'حي الثورة - شارع 14',         N'777555666', NULL),
+(N'1001001006', N'نجلاء أحمد الشامي',            '2002-09-30', N'Female', N'حي الجامعة - شارع 22',       N'777666777', N'najla.sh@example.com'),
+(N'1001001007', N'محمد صادق الروداني',           '1998-02-14', N'Male',   N'شارع الستين - مبنى 3',       N'777777888', NULL),
+(N'1001001008', N'لبنى حسين المقرمي',            '2004-06-01', N'Female', N'حي السبعين - شارع 9',        N'777888999', N'lubna.m@example.com'),
 (N'1001001009', N'سامي ناجي الأهدل',             '1999-11-20', N'Male',   N'شارع الزبيري - الدور الأول', N'777999000', NULL);
 
 -- ---------------------------------------------------------------------
@@ -235,24 +231,5 @@ INSERT INTO dbo.Notifications (UserId, Title, Message, EntityName, EntityId, IsR
  N'Institutes', (SELECT InstituteId FROM dbo.Institutes WHERE LicenseNumber=N'LIC-2026-003'), 0);
 
 COMMIT TRANSACTION;
-PRINT N'TVETLicensingDB Seed v3 inserted successfully!';
-GO
-
--- ---------------------------------------------------------------------
--- Quick verification
--- ---------------------------------------------------------------------
-SELECT N'Institutes' AS TableName, COUNT(*) AS Rows FROM dbo.Institutes
-UNION ALL SELECT N'TrainingPrograms', COUNT(*) FROM dbo.TrainingPrograms
-UNION ALL SELECT N'Trainers', COUNT(*) FROM dbo.Trainers
-UNION ALL SELECT N'Trainees', COUNT(*) FROM dbo.Trainees
-UNION ALL SELECT N'Enrollments', COUNT(*) FROM dbo.Enrollments
-UNION ALL SELECT N'Certificates', COUNT(*) FROM dbo.Certificates
-UNION ALL SELECT N'FeeBonds', COUNT(*) FROM dbo.FeeBonds
-UNION ALL SELECT N'Payments', COUNT(*) FROM dbo.Payments
-UNION ALL SELECT N'LicenseApplications', COUNT(*) FROM dbo.LicenseApplications
-UNION ALL SELECT N'Inspections', COUNT(*) FROM dbo.Inspections;
-
-SELECT * FROM dbo.vw_ExpiringLicenses;
-SELECT * FROM dbo.vw_ProgramPassRates;
-SELECT * FROM dbo.vw_InstituteRevenue;
+PRINT N'TVETLicensingDB Seed v3 inserted successfully.';
 GO
