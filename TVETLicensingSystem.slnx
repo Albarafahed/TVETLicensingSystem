@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Server\TVETLicensing.Domain\TVETLicensing.Domain.csproj" />
+  <Project Path="Shared\TVETLicensing.Contracts\TVETLicensing.Contracts.csproj" />
+  <Project Path="Server\TVETLicensing.Application\TVETLicensing.Application.csproj" />
+  <Project Path="Server\TVETLicensing.Infrastructure\TVETLicensing.Infrastructure.csproj" />
+  <Project Path="Server\TVETLicensing.Api\TVETLicensing.Api.csproj" />
+  <Project Path="Client\TVETLicensing.WinForms\TVETLicensing.WinForms.csproj" />
+</Solution>
