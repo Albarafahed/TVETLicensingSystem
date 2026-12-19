@@ -4,7 +4,6 @@ using TVETLicensing.Domain.Entities;
 
 namespace TVETLicensing.Infrastructure.Configurations
 {
-
     public sealed class TrainerConfiguration : IEntityTypeConfiguration<Trainer>
     {
         public void Configure(EntityTypeBuilder<Trainer> builder)
