@@ -10,18 +10,18 @@ namespace TVETLicensing.Infrastructure.Repositories
         public async Task<IReadOnlyList<Institute>> GetAllAsync(CancellationToken cancellationToken = default)
             => await db.Institutes.AsNoTracking().OrderBy(x => x.Name).ToListAsync(cancellationToken);
 
-        public async Task<Institute?> GetByIdAsync(int instituteId, CancellationToken cancellationToken = default)
-            => await db.Institutes.FindAsync(instituteId, cancellationToken);
+        public Task<Institute?> GetByIdAsync(int instituteId, CancellationToken cancellationToken = default)
+            => db.Institutes.FirstOrDefaultAsync(x => x.InstituteId == instituteId, cancellationToken);
 
-        public async Task<bool> LicenseNumberExistsAsync(string licenseNumber, int? excludeId = null, CancellationToken cancellationToken = default)
-            => await db.Institutes.AnyAsync(x => x.LicenseNumber == licenseNumber && (!excludeId.HasValue || x.InstituteId != excludeId.Value), cancellationToken);
+        public Task<bool> LicenseNumberExistsAsync(string licenseNumber, int? excludeId = null, CancellationToken cancellationToken = default)
+            => db.Institutes.AnyAsync(x => x.LicenseNumber == licenseNumber && (!excludeId.HasValue || x.InstituteId != excludeId.Value), cancellationToken);
 
-        public async Task AddAsync(Institute institute, CancellationToken cancellationToken = default)
-            => await db.Institutes.AddAsync(institute, cancellationToken);
+        public Task AddAsync(Institute institute, CancellationToken cancellationToken = default)
+            => db.Institutes.AddAsync(institute, cancellationToken).AsTask();
 
         public void Remove(Institute institute) => db.Institutes.Remove(institute);
 
-        public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
-            => await db.SaveChangesAsync(cancellationToken);
+        public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+            => db.SaveChangesAsync(cancellationToken);
     }
 }

@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TVETLicensing.Application.DTO
+﻿namespace TVETLicensing.Application.DTO
 {
     public sealed class InstituteDto
     {
@@ -17,5 +13,4 @@ namespace TVETLicensing.Application.DTO
         public bool IsActive { get; init; }
         public string? Notes { get; init; }
     }
-
 }

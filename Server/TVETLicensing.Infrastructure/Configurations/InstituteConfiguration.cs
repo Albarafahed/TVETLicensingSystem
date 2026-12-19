@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TVETLicensing.Domain.Entities;
+
 namespace TVETLicensing.Infrastructure.Configurations
 {
     public sealed class InstituteConfiguration : IEntityTypeConfiguration<Institute>

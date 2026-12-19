@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using TVETLicensing.Domain.Entities;
+﻿using TVETLicensing.Domain.Entities;
 
 namespace TVETLicensing.Application.Interfaces.Repository
 {

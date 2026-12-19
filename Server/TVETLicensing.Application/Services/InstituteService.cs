@@ -8,8 +8,7 @@ using TVETLicensing.Domain.Entities;
 namespace TVETLicensing.Application.Services
 {
     public sealed class InstituteService(
-        IInstituteRepository repository
-       ) : IInstituteService
+        IInstituteRepository repository) : IInstituteService
     {
         public async Task<IReadOnlyList<InstituteDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {

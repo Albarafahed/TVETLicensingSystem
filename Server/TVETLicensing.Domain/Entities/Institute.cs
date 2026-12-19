@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace TVETLicensing.Domain.Entities;
 
 public sealed class Institute
@@ -53,7 +51,7 @@ public sealed class Institute
             throw new ArgumentException("Manager name is required.", nameof(managerName));
         if (licenseExpiryDate <= licenseIssueDate)
             throw new ArgumentException("License expiry date cannot be earlier than issue date.");
-      
+
         LicenseNumber = licenseNumber.Trim();
         Name = name.Trim();
         ManagerName = managerName.Trim();

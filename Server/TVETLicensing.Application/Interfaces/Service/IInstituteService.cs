@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using TVETLicensing.Application.DTO;
+﻿using TVETLicensing.Application.DTO;
 using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Application.Interfaces.Service
