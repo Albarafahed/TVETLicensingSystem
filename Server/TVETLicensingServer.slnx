@@ -1,6 +1,7 @@
 <Solution>
     <Project Path="TVETLicensing.Api\TVETLicensing.Api.csproj" />
-    <Project Path="TVETLicensing.Application\TVETLicensing.Application.csproj" />
     <Project Path="TVETLicensing.Domain\TVETLicensing.Domain.csproj" />
+    <Project Path="TVETLicensing.Application\TVETLicensing.Application.csproj" />
     <Project Path="TVETLicensing.Infrastructure\TVETLicensing.Infrastructure.csproj" />
+
 </Solution>

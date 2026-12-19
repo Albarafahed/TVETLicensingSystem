@@ -16,4 +16,8 @@
     <ProjectReference Include="..\TVETLicensing.Infrastructure\TVETLicensing.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Services\" />
+  </ItemGroup>
+
 </Project>

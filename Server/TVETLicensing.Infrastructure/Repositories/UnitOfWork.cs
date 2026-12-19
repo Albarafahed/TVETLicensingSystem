@@ -1,5 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using System.Data;
+﻿using System.Data;
+using Microsoft.EntityFrameworkCore;
 using TVETLicensing.Application.Interfaces.Repository;
 using TVETLicensing.Infrastructure.Persistence;
 

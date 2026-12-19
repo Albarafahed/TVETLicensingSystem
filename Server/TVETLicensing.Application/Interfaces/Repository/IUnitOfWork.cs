@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TVETLicensing.Application.Interfaces.Repository
+﻿namespace TVETLicensing.Application.Interfaces.Repository
 {
     public interface IUnitOfWork
     {
