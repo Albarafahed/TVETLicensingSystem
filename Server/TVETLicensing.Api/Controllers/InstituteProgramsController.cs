@@ -7,6 +7,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/InstitutePrograms")]
     [ApiController]
     public sealed class InstituteProgramsController(
@@ -45,6 +46,7 @@ namespace TVETLicensing.Api.Controllers
                 : Ok(item);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         [ProducesResponseType(typeof(InstituteProgramDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -68,6 +70,7 @@ namespace TVETLicensing.Api.Controllers
             return Ok(result.Data);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         [ProducesResponseType(typeof(InstituteProgramDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
@@ -87,6 +90,7 @@ namespace TVETLicensing.Api.Controllers
                 : Ok(updated);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

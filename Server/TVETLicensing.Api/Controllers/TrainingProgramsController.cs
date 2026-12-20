@@ -7,6 +7,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/Programs")]
     [ApiController]
     public sealed class TrainingProgramsController(
@@ -77,7 +78,7 @@ namespace TVETLicensing.Api.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
         public async Task<ActionResult> DeleteAsync(

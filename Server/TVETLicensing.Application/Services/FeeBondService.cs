@@ -9,7 +9,9 @@ namespace TVETLicensing.Application.Services
 {
     public sealed class FeeBondService(
         IFeeBondRepository repository,
-        IInstituteProgramRepository instituteProgramRepository) : IFeeBondService
+        IInstituteProgramRepository instituteProgramRepository,
+        ICurrentUserService currentUserService, IUnitOfWork unitOfWork,
+        IAuditLogService auditLogService) : IFeeBondService
     {
         public async Task<IReadOnlyList<FeeBondDto>> GetAllAsync(int? instituteId = null, CancellationToken cancellationToken = default)
         {
@@ -23,42 +25,57 @@ namespace TVETLicensing.Application.Services
             return item is null ? null : Map(item);
         }
 
-        public async Task<FeeBondDto> CreateAsync(SaveFeeBondRequest request, CancellationToken cancellationToken = default)
+        public Task<FeeBondDto> CreateAsync(SaveFeeBondRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            await EnsureBondIsValidAsync(request.BondNumber, request.InstituteProgramId, null, cancellationToken);
 
-            var entity = new FeeBond(request.BondNumber, request.InstituteProgramId, request.BondDate, request.Amount, request.Description, 1);
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await EnsureBondIsValidAsync(request.BondNumber, request.InstituteProgramId, null, ct);
 
-            var loaded = await repository.GetByIdAsync(entity.FeeBondId, cancellationToken);
-            return Map(loaded!);
+                var entity = new FeeBond(request.BondNumber, request.InstituteProgramId, request.BondDate, request.Amount, request.Description, currentUserService.UserId);
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Create", "FeeBond", entity.FeeBondId.ToString(), "Success", entity.BondNumber, ct);
+
+                var loaded = await repository.GetByIdAsync(entity.FeeBondId, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<FeeBondDto?> UpdateAsync(int id, SaveFeeBondRequest request, CancellationToken cancellationToken = default)
+        public Task<FeeBondDto?> UpdateAsync(int id, SaveFeeBondRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
 
-            await EnsureBondIsValidAsync(request.BondNumber, request.InstituteProgramId, id, cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return null;
 
-            entity.Update(request.BondNumber, request.InstituteProgramId, request.BondDate, request.Amount, request.Description);
-            await repository.SaveChangesAsync(cancellationToken);
+                await EnsureBondIsValidAsync(request.BondNumber, request.InstituteProgramId, id, ct);
 
-            var loaded = await repository.GetByIdAsync(id, cancellationToken);
-            return Map(loaded!);
+                entity.Update(request.BondNumber, request.InstituteProgramId, request.BondDate, request.Amount, request.Description);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Update", "FeeBond", id.ToString(), "Success", entity.BondNumber, ct);
+
+                var loaded = await repository.GetByIdAsync(id, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
-            var number = entity.BondNumber;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return false;
+
+                var number = entity.BondNumber;
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Delete", "FeeBond", id.ToString(), "Success", number, ct);
+                return true;
+            }, cancellationToken);
         }
 
         private async Task EnsureBondIsValidAsync(string bondNumber, int instituteProgramId, int? excludeFeeBondId, CancellationToken ct)

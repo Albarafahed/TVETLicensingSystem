@@ -7,6 +7,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/Enrollments")]
     [ApiController]
     public sealed class EnrollmentsController(IEnrollmentService service) : ControllerBase
@@ -48,6 +49,7 @@ namespace TVETLicensing.Api.Controllers
                 : Ok(item);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -60,6 +62,7 @@ namespace TVETLicensing.Api.Controllers
             return Ok(created);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
@@ -79,6 +82,7 @@ namespace TVETLicensing.Api.Controllers
                 : Ok(updated);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

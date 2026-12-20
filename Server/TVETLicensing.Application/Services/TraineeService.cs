@@ -1,4 +1,4 @@
-﻿using TVETLicensing.Application.DTO;
+using TVETLicensing.Application.DTO;
 using TVETLicensing.Application.Exceptions;
 using TVETLicensing.Application.Interfaces.Repository;
 using TVETLicensing.Application.Interfaces.Service;
@@ -8,7 +8,10 @@ using TVETLicensing.Domain.Entities;
 namespace TVETLicensing.Application.Services
 {
     public sealed class TraineeService(
-        ITraineeRepository repository) : ITraineeService
+        ITraineeRepository repository,
+        IAuditLogService auditLogService,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork) : ITraineeService
     {
         public async Task<IReadOnlyList<TraineeDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
@@ -28,38 +31,53 @@ namespace TVETLicensing.Application.Services
             return item is null ? null : Map(item);
         }
 
-        public async Task<TraineeDto> CreateAsync(SaveTraineeRequest request, CancellationToken cancellationToken = default)
+        public Task<TraineeDto> CreateAsync(SaveTraineeRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            await EnsureNationalNoIsUniqueAsync(request.NationalNo, null, cancellationToken);
 
-            var entity = new Trainee(request.NationalNo, request.FullName, request.Address, request.Phone);
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
-            return Map(entity);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await EnsureNationalNoIsUniqueAsync(request.NationalNo, null, ct);
+
+                var entity = new Trainee(request.NationalNo, request.FullName, request.Address, request.Phone);
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Create", "Trainee", entity.TraineeId.ToString(), "Success", entity.FullName, ct);
+                return Map(entity);
+            }, cancellationToken);
         }
 
-        public async Task<TraineeDto?> UpdateAsync(int id, SaveTraineeRequest request, CancellationToken cancellationToken = default)
+        public Task<TraineeDto?> UpdateAsync(int id, SaveTraineeRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
 
-            await EnsureNationalNoIsUniqueAsync(request.NationalNo, id, cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return null;
 
-            entity.Update(request.NationalNo, request.FullName, request.Address, request.Phone);
-            await repository.SaveChangesAsync(cancellationToken);
-            return Map(entity);
+                await EnsureNationalNoIsUniqueAsync(request.NationalNo, id, ct);
+
+                entity.Update(request.NationalNo, request.FullName, request.Address, request.Phone);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Update", "Trainee", id.ToString(), "Success", entity.FullName, ct);
+                return Map(entity);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
-            var name = entity.FullName;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return false;
+
+                var name = entity.FullName;
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Delete", "Trainee", id.ToString(), "Success", name, ct);
+                return true;
+            }, cancellationToken);
         }
 
         private async Task EnsureNationalNoIsUniqueAsync(string? nationalNo, int? excludeTraineeId, CancellationToken ct)

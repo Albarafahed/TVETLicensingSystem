@@ -7,6 +7,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/Trainers")]
     [ApiController]
     public sealed class TrainersController(ITrainerService service) : ControllerBase

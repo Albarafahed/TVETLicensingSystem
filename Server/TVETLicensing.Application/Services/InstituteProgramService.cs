@@ -9,7 +9,10 @@ namespace TVETLicensing.Application.Services
     public sealed class InstituteProgramService(
         IInstituteProgramRepository repository,
         IInstituteRepository instituteRepository,
-        ITrainingProgramRepository programRepository) : IInstituteProgramService
+        ITrainingProgramRepository programRepository,
+        IAuditLogService auditLogService,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork) : IInstituteProgramService
     {
         public async Task<IReadOnlyList<InstituteProgramDto>> GetAllAsync(int? instituteId = null, CancellationToken cancellationToken = default)
         {
@@ -23,45 +26,62 @@ namespace TVETLicensing.Application.Services
             return item is null ? null : Map(item);
         }
 
-        public async Task<ServiceResult<InstituteProgramDto>> CreateAsync(SaveInstituteProgramRequest request, CancellationToken cancellationToken = default)
+        public Task<ServiceResult<InstituteProgramDto>> CreateAsync(SaveInstituteProgramRequest request, CancellationToken cancellationToken = default)
         {
             if (request is null)
-                return ServiceResult<InstituteProgramDto>.Fail("Request body is required.", 400);
-            if (await instituteRepository.GetByIdAsync(request.InstituteId, cancellationToken) is null)
-                return ServiceResult<InstituteProgramDto>.Fail($"Institute with ID {request.InstituteId} was not found.", 404);
-            if (await programRepository.GetByIdAsync(request.ProgramId, cancellationToken) is null)
-                return ServiceResult<InstituteProgramDto>.Fail($"Program with ID {request.ProgramId} was not found.", 404);
-            if (await repository.ExistsPairAsync(request.InstituteId, request.ProgramId, cancellationToken))
-                return ServiceResult<InstituteProgramDto>.Fail("This program is already licensed for the selected institute.", 409);
+                return Task.FromResult(ServiceResult<InstituteProgramDto>.Fail("Request body is required.", 400));
 
-            var entity = new InstituteProgram(request.InstituteId, request.ProgramId, request.LicenseDate, request.ExpiryDate);
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                if (await instituteRepository.GetByIdAsync(request.InstituteId, ct) is null)
+                    return ServiceResult<InstituteProgramDto>.Fail($"Institute with ID {request.InstituteId} was not found.", 404);
 
-            var loaded = await repository.GetByIdAsync(entity.InstituteProgramId, cancellationToken);
-            return ServiceResult<InstituteProgramDto>.Ok(Map(loaded!), 201);
+                if (await programRepository.GetByIdAsync(request.ProgramId, ct) is null)
+                    return ServiceResult<InstituteProgramDto>.Fail($"Program with ID {request.ProgramId} was not found.", 404);
+
+                if (await repository.ExistsPairAsync(request.InstituteId, request.ProgramId, ct))
+                    return ServiceResult<InstituteProgramDto>.Fail("This program is already licensed for the selected institute.", 409);
+
+                var entity = new InstituteProgram(request.InstituteId, request.ProgramId, request.LicenseDate, request.ExpiryDate);
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Create", "InstituteProgram", entity.InstituteProgramId.ToString(), "Success", null, ct);
+
+                var loaded = await repository.GetByIdAsync(entity.InstituteProgramId, ct);
+                return ServiceResult<InstituteProgramDto>.Ok(Map(loaded!), 201);
+            }, cancellationToken);
         }
 
-        public async Task<InstituteProgramDto?> UpdateAsync(int id, SaveInstituteProgramRequest request, CancellationToken cancellationToken = default)
+        public Task<InstituteProgramDto?> UpdateAsync(int id, SaveInstituteProgramRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
 
-            entity.Update(request.LicenseDate, request.ExpiryDate, request.IsActive);
-            await repository.SaveChangesAsync(cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return null;
 
-            var loaded = await repository.GetByIdAsync(id, cancellationToken);
-            return Map(loaded!);
+                entity.Update(request.LicenseDate, request.ExpiryDate, request.IsActive);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Update", "InstituteProgram", id.ToString(), "Success", null, ct);
+
+                var loaded = await repository.GetByIdAsync(id, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return false;
+
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Delete", "InstituteProgram", id.ToString(), "Success", null, ct);
+                return true;
+            }, cancellationToken);
         }
 
         private static InstituteProgramDto Map(InstituteProgram x) => new()

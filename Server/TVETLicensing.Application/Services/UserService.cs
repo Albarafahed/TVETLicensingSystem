@@ -10,7 +10,9 @@ namespace TVETLicensing.Application.Services;
 public sealed class UserService(
     IUserRepository userRepository,
     IRefreshTokenRepository refreshTokenRepository,
-    IPasswordHasher passwordHasher) : IUserService
+    IPasswordHasher passwordHasher,
+    IAuditLogService auditLogService, IUnitOfWork unitOfWork,
+    ICurrentUserService currentUserService) : IUserService
 {
     private const string AdminRole = "Admin";
 
@@ -26,127 +28,154 @@ public sealed class UserService(
         return u is null ? null : Map(u);
     }
 
-    public async Task<ServiceResult<UserDto>> CreateAsync(SaveUserRequest request, CancellationToken cancellationToken = default)
+    public Task<ServiceResult<UserDto>> CreateAsync(SaveUserRequest request, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
-            return ServiceResult<UserDto>.Fail("Password must be at least 8 characters.", 400);
+            return Task.FromResult(ServiceResult<UserDto>.Fail("Password must be at least 8 characters.", 400));
 
-        if (await userRepository.UsernameOrEmailExistsAsync(request.Username.Trim(), request.Email.Trim(), null, cancellationToken))
-            return ServiceResult<UserDto>.Fail("Username or email already exists.", 409);
+        var passwordHash = passwordHasher.HashPassword(request.Password);
 
-        var user = new User(
-            request.FullName,
-            request.Username,
-            request.Email,
-            passwordHasher.HashPassword(request.Password),
-            request.Role);
+        return unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            if (await userRepository.UsernameOrEmailExistsAsync(request.Username.Trim(), request.Email.Trim(), null, ct))
+                return ServiceResult<UserDto>.Fail("Username or email already exists.", 409);
 
-        if (!request.IsActive) user.Deactivate();
+            var user = new User(request.FullName, request.Username, request.Email, passwordHash, request.Role);
 
-        await userRepository.AddAsync(user, cancellationToken);
-        await userRepository.SaveChangesAsync(cancellationToken);
+            if (!request.IsActive) user.Deactivate();
 
-        return ServiceResult<UserDto>.Ok(Map(user), 201);
+            await userRepository.AddAsync(user, ct);
+            await userRepository.SaveChangesAsync(ct);
+            await auditLogService.LogAsync(currentUserService.UserId, "Create", "User", user.UserId.ToString(), "Success", $"Role: {user.Role}", ct);
+
+            return ServiceResult<UserDto>.Ok(Map(user), 201);
+        }, cancellationToken);
     }
 
-    public async Task<ServiceResult<UserDto>> UpdateAsync(
-        int userId,
-        SaveUserRequest request,
-        int currentUserId,
-        string currentUserRole,
-        CancellationToken cancellationToken = default)
+    public Task<ServiceResult<UserDto>> UpdateAsync(int userId, SaveUserRequest request, int currentUserId, string currentUserRole, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         var isAdmin = string.Equals(currentUserRole, AdminRole, StringComparison.OrdinalIgnoreCase);
         var isSelf = userId == currentUserId;
+
         if (!isAdmin && !isSelf)
-            return ServiceResult<UserDto>.Fail("You can only update your own account.", 403);
+            return Task.FromResult(ServiceResult<UserDto>.Fail("You can only update your own account.", 403));
 
-        var user = await userRepository.GetByIdAsync(userId, cancellationToken);
-        if (user is null)
-            return ServiceResult<UserDto>.Fail("User not found.", 404);
+        if (!string.IsNullOrWhiteSpace(request.Password) && request.Password.Length < 8)
+            return Task.FromResult(ServiceResult<UserDto>.Fail("Password must be at least 8 characters.", 400));
 
-        if (await userRepository.UsernameOrEmailExistsAsync(request.Username.Trim(), request.Email.Trim(), userId, cancellationToken))
-            return ServiceResult<UserDto>.Fail("Username or email already exists.", 409);
+        var passwordHash = string.IsNullOrWhiteSpace(request.Password) ? null : passwordHasher.HashPassword(request.Password);
 
-        var changingPassword = !string.IsNullOrWhiteSpace(request.Password);
-        if (changingPassword)
+        return unitOfWork.ExecuteSerializableAsync(async ct =>
         {
-            if (request.Password!.Length < 8)
-                return ServiceResult<UserDto>.Fail("Password must be at least 8 characters.", 400);
+            var user = await userRepository.GetByIdAsync(userId, ct);
+            if (user is null)
+                return ServiceResult<UserDto>.Fail("User not found.", 404);
 
-            // Changing your own password requires the current one, so a stolen access token alone is not enough.
-            if (isSelf)
+            if (await userRepository.UsernameOrEmailExistsAsync(request.Username.Trim(), request.Email.Trim(), userId, ct))
+                return ServiceResult<UserDto>.Fail("Username or email already exists.", 409);
+
+            var changingPassword = passwordHash is not null;
+
+            if (changingPassword && isSelf)
             {
                 if (string.IsNullOrWhiteSpace(request.CurrentPassword))
                     return ServiceResult<UserDto>.Fail("Current password is required to change your password.", 400);
+
                 if (!passwordHasher.VerifyPassword(request.CurrentPassword, user.PasswordHash))
                     return ServiceResult<UserDto>.Fail("Current password is incorrect.", 400);
             }
-        }
 
-        var newRole = request.Role?.Trim() ?? string.Empty;
-        var losingAdmin = user.Role == AdminRole && user.IsActive
-            && isAdmin && (!string.Equals(newRole, AdminRole, StringComparison.Ordinal) || !request.IsActive);
-        if (losingAdmin)
-            await EnsureAnotherActiveAdminAsync(userId, cancellationToken);
+            var newRole = request.Role?.Trim() ?? string.Empty;
+            var wasActive = user.IsActive;
 
-        user.SetProfile(request.FullName, request.Username, request.Email);
+            var losingAdmin = user.Role == AdminRole && wasActive && isAdmin
+                && (!string.Equals(newRole, AdminRole, StringComparison.Ordinal) || !request.IsActive);
 
-        if (changingPassword)
-            user.SetPasswordHash(passwordHasher.HashPassword(request.Password!));
+            if (losingAdmin)
+                await EnsureAnotherActiveAdminAsync(userId, ct);
 
-        if (isAdmin)
-        {
-            user.ChangeRole(newRole);
-            if (request.IsActive) user.Activate();
-            else user.Deactivate();
-        }
+            user.SetProfile(request.FullName, request.Username, request.Email);
 
-        // Ending existing sessions after a password change or a deactivation.
-        if (changingPassword || !user.IsActive)
-            await refreshTokenRepository.RevokeActiveTokensForUserAsync(userId, cancellationToken);
+            if (changingPassword)
+                user.SetPasswordHash(passwordHash!);
 
-        await userRepository.SaveChangesAsync(cancellationToken);
-      
+            var roleChanged = isAdmin && !string.Equals(user.Role, newRole, StringComparison.Ordinal);
 
-        return ServiceResult<UserDto>.Ok(Map(user));
+            if (isAdmin)
+            {
+                user.ChangeRole(newRole);
+                if (request.IsActive) user.Activate();
+                else user.Deactivate();
+            }
+
+            if (changingPassword || !user.IsActive || roleChanged)
+                await refreshTokenRepository.RevokeActiveTokensForUserAsync(userId, ct);
+
+            await userRepository.SaveChangesAsync(ct);
+            await auditLogService.LogAsync(currentUserId, "Update", "User", userId.ToString(), "Success", changingPassword ? "Profile updated; password changed" : "Profile updated", ct);
+
+            return ServiceResult<UserDto>.Ok(Map(user));
+        }, cancellationToken);
     }
 
-    public async Task<UserDto?> UpdateRoleAsync(int userId, UpdateUserRoleRequest request, CancellationToken cancellationToken = default)
+    public Task<UserDto?> UpdateRoleAsync(int userId, UpdateUserRoleRequest request, CancellationToken cancellationToken = default)
     {
-        var user = await userRepository.GetByIdAsync(userId, cancellationToken);
-        if (user is null) return null;
+        ArgumentNullException.ThrowIfNull(request);
 
-        var newRole = request.Role?.Trim() ?? string.Empty;
-        if (user.Role == AdminRole && user.IsActive && !string.Equals(newRole, AdminRole, StringComparison.Ordinal))
-            await EnsureAnotherActiveAdminAsync(userId, cancellationToken);
+        return unitOfWork.ExecuteSerializableAsync(async ct =>
+        {
+            var user = await userRepository.GetByIdAsync(userId, ct);
+            if (user is null) return null;
 
-        user.ChangeRole(newRole);
-        await userRepository.SaveChangesAsync(cancellationToken);
-        return Map(user);
+            var newRole = request.Role?.Trim() ?? string.Empty;
+
+            if (user.Role == AdminRole && user.IsActive && !string.Equals(newRole, AdminRole, StringComparison.Ordinal))
+                await EnsureAnotherActiveAdminAsync(userId, ct);
+
+            var roleChanged = !string.Equals(user.Role, newRole, StringComparison.Ordinal);
+
+            if (roleChanged)
+            {
+                user.ChangeRole(newRole);
+                await refreshTokenRepository.RevokeActiveTokensForUserAsync(userId, ct);
+            }
+
+            await userRepository.SaveChangesAsync(ct);
+            await auditLogService.LogAsync(currentUserService.UserId, "ChangeRole", "User", userId.ToString(), "Success", $"Role: {user.Role}", ct);
+
+            return Map(user);
+        }, cancellationToken);
     }
 
-    public async Task<bool> ToggleActiveAsync(int userId, CancellationToken cancellationToken = default)
+    public Task<bool> ToggleActiveAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var user = await userRepository.GetByIdAsync(userId, cancellationToken);
-        if (user is null) return false;
-
-        if (user.IsActive)
+        return unitOfWork.ExecuteSerializableAsync(async ct =>
         {
-            if (user.Role == AdminRole)
-                await EnsureAnotherActiveAdminAsync(userId, cancellationToken);
+            var user = await userRepository.GetByIdAsync(userId, ct);
+            if (user is null) return false;
 
-            user.Deactivate();
-            await refreshTokenRepository.RevokeActiveTokensForUserAsync(userId, cancellationToken);
-        }
-        else
-        {
-            user.Activate();
-        }
+            if (user.IsActive)
+            {
+                if (user.Role == AdminRole)
+                    await EnsureAnotherActiveAdminAsync(userId, ct);
 
-        await userRepository.SaveChangesAsync(cancellationToken);
-        
-        return true;
+                user.Deactivate();
+                await refreshTokenRepository.RevokeActiveTokensForUserAsync(userId, ct);
+            }
+            else
+            {
+                user.Activate();
+            }
+
+            await userRepository.SaveChangesAsync(ct);
+            await auditLogService.LogAsync(currentUserService.UserId, "ToggleActive", "User", userId.ToString(), "Success", user.IsActive ? "Activated" : "Deactivated", ct);
+
+            return true;
+        }, cancellationToken);
     }
 
     private async Task EnsureAnotherActiveAdminAsync(int userId, CancellationToken cancellationToken)

@@ -6,6 +6,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
 
     [Route("api/Institutes")]
     [ApiController]
@@ -30,6 +31,7 @@ namespace TVETLicensing.Api.Controllers
             var item = await service.GetByIdAsync(id, ct);
             return item is null ? NotFound($"Institute with ID {id} not found.") : Ok(item);
         }
+        [Authorize(Roles = "Admin,Staff")]
 
         [HttpPost("", Name = "CreateInstitute")]
         [ProducesResponseType(StatusCodes.Status201Created)]
@@ -43,6 +45,7 @@ namespace TVETLicensing.Api.Controllers
            created);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
 
         [HttpPut("{id:int}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
@@ -54,6 +57,7 @@ namespace TVETLicensing.Api.Controllers
             var updated = await service.UpdateAsync(id, request, ct);
             return updated is null ? NotFound($"Institute with ID {id} not found.") : Ok(updated);
         }
+        [Authorize(Roles = "Admin")]
 
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status200OK)]

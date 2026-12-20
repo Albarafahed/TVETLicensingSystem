@@ -7,11 +7,13 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/Trainees")]
     [ApiController]
     public sealed class TraineesController(
         ITraineeService service,
-        ICurrentUserService currentUserService) : ControllerBase
+        ICurrentUserService currentUserService,
+        IAuditLogService auditLogService) : ControllerBase
     {
         [HttpGet("All")]
         [ProducesResponseType(typeof(IReadOnlyList<TraineeDto>), StatusCodes.Status200OK)]
@@ -45,26 +47,33 @@ namespace TVETLicensing.Api.Controllers
         }
 
         [HttpGet("ByNationalNo/{nationalNo}")]
+        [Authorize(Roles = "Admin,Staff")]
         [ProducesResponseType(typeof(TraineeDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<TraineeDto>> GetByNationalNoAsync(
-            string nationalNo,
-            CancellationToken ct)
+    string nationalNo,
+    CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(nationalNo))
                 return BadRequest("National number is required.");
 
             var item = await service.GetByNationalNoAsync(nationalNo, ct);
 
-           
+            await auditLogService.LogAsync(
+                currentUserService.UserId,
+                "NationalNoLookup",
+                "Trainee",
+                item?.TraineeId.ToString(),
+                item is null ? "NotFound" : "Success",
+                null,
+                ct);
 
             if (item is null)
                 return NotFound("Trainee with the specified national number was not found.");
 
-            return Ok(IsViewer() ? MaskNationalNo(item) : item);
+            return Ok(item);
         }
-
         private bool IsViewer() =>
             string.Equals(
                 currentUserService.Role,

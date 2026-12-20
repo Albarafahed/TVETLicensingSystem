@@ -1,4 +1,4 @@
-﻿using TVETLicensing.Application.DTO;
+using TVETLicensing.Application.DTO;
 using TVETLicensing.Application.Exceptions;
 using TVETLicensing.Application.Interfaces.Repository;
 using TVETLicensing.Application.Interfaces.Service;
@@ -8,7 +8,10 @@ using TVETLicensing.Domain.Entities;
 namespace TVETLicensing.Application.Services
 {
     public sealed class InstituteService(
-        IInstituteRepository repository) : IInstituteService
+        IInstituteRepository repository,
+        IAuditLogService auditLogService,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork) : IInstituteService
     {
         public async Task<IReadOnlyList<InstituteDto>> GetAllAsync(CancellationToken cancellationToken = default)
         {
@@ -22,65 +25,120 @@ namespace TVETLicensing.Application.Services
             return item is null ? null : Map(item);
         }
 
-        public async Task<InstituteDto> CreateAsync(SaveInstituteRequest request, CancellationToken cancellationToken = default)
+        public Task<InstituteDto> CreateAsync(
+            SaveInstituteRequest request,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            if (await repository.LicenseNumberExistsAsync(request.LicenseNumber.Trim(), null, cancellationToken))
-                throw new ConflictException($"License number '{request.LicenseNumber.Trim()}' already exists.");
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var licenseNumber = request.LicenseNumber.Trim();
 
-            var entity = new Institute(
-                request.LicenseNumber,
-                request.Name,
-                request.ManagerName,
-                request.Address,
-                request.Phone,
-                request.LicenseIssueDate,
-                request.LicenseExpiryDate,
-                request.Notes);
+                if (await repository.LicenseNumberExistsAsync(licenseNumber, null, ct))
+                    throw new ConflictException(
+                        $"License number '{licenseNumber}' already exists.");
 
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+                var entity = new Institute(
+                    request.LicenseNumber,
+                    request.Name,
+                    request.ManagerName,
+                    request.Address,
+                    request.Phone,
+                    request.LicenseIssueDate,
+                    request.LicenseExpiryDate,
+                    request.Notes);
 
-            return Map(entity);
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Create",
+                    "Institute",
+                    entity.InstituteId.ToString(),
+                    "Success",
+                    entity.Name,
+                    ct);
+
+                return Map(entity);
+            }, cancellationToken);
         }
 
-        public async Task<InstituteDto?> UpdateAsync(int id, SaveInstituteRequest request, CancellationToken cancellationToken = default)
+        public Task<InstituteDto?> UpdateAsync(
+            int id,
+            SaveInstituteRequest request,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null)
+                    return null;
 
-            if (await repository.LicenseNumberExistsAsync(request.LicenseNumber.Trim(), id, cancellationToken))
-                throw new ConflictException($"License number '{request.LicenseNumber.Trim()}' already exists.");
+                var licenseNumber = request.LicenseNumber.Trim();
 
-            entity.Update(
-                request.LicenseNumber,
-                request.Name,
-                request.ManagerName,
-                request.Address,
-                request.Phone,
-                request.LicenseIssueDate,
-                request.LicenseExpiryDate,
-                request.Notes,
-                request.IsActive);
+                if (await repository.LicenseNumberExistsAsync(licenseNumber, id, ct))
+                    throw new ConflictException(
+                        $"License number '{licenseNumber}' already exists.");
 
-            await repository.SaveChangesAsync(cancellationToken);
+                entity.Update(
+                    request.LicenseNumber,
+                    request.Name,
+                    request.ManagerName,
+                    request.Address,
+                    request.Phone,
+                    request.LicenseIssueDate,
+                    request.LicenseExpiryDate,
+                    request.Notes,
+                    request.IsActive);
 
-            return Map(entity);
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Update",
+                    "Institute",
+                    entity.InstituteId.ToString(),
+                    "Success",
+                    entity.Name,
+                    ct);
+
+                return Map(entity);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(
+            int id,
+            CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null)
+                    return false;
 
-            var name = entity.Name;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+                var name = entity.Name;
+
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Delete",
+                    "Institute",
+                    id.ToString(),
+                    "Success",
+                    name,
+                    ct);
+
+                return true;
+            }, cancellationToken);
         }
+
+
 
         private static InstituteDto Map(Institute x) => new()
         {

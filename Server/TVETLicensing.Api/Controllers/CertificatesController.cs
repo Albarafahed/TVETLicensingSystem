@@ -7,6 +7,7 @@ using TVETLicensing.Application.Requests;
 
 namespace TVETLicensing.Api.Controllers
 {
+    [Authorize(Roles = "Admin,Staff,Viewer")]
     [Route("api/Certificates")]
     [ApiController]
     public sealed class CertificatesController(ICertificateService service) : ControllerBase
@@ -79,6 +80,7 @@ namespace TVETLicensing.Api.Controllers
             return Ok(created);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         [ProducesResponseType(typeof(CertificateDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
@@ -98,6 +100,7 @@ namespace TVETLicensing.Api.Controllers
                 : Ok(updated);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

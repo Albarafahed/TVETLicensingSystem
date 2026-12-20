@@ -1,4 +1,4 @@
-﻿using TVETLicensing.Application.DTO;
+using TVETLicensing.Application.DTO;
 using TVETLicensing.Application.Exceptions;
 using TVETLicensing.Application.Interfaces.Repository;
 using TVETLicensing.Application.Interfaces.Service;
@@ -9,7 +9,9 @@ namespace TVETLicensing.Application.Services
 {
     public sealed class CertificateService(
         ICertificateRepository repository,
-        IEnrollmentRepository enrollmentRepository) : ICertificateService
+        IEnrollmentRepository enrollmentRepository,
+        IAuditLogService auditLogService, IUnitOfWork unitOfWork,
+        ICurrentUserService currentUserService) : ICertificateService
     {
         public async Task<IReadOnlyList<CertificateDto>> GetAllAsync(int? instituteId = null, int? traineeId = null, CancellationToken cancellationToken = default)
         {
@@ -28,61 +30,57 @@ namespace TVETLicensing.Application.Services
             var item = await repository.GetByNumberAsync(certificateNumber.Trim(), cancellationToken);
             return item is null ? null : Map(item);
         }
-
-        public async Task<CertificateDto> CreateAsync(SaveCertificateRequest request, CancellationToken cancellationToken = default)
+        public Task<CertificateDto> CreateAsync(SaveCertificateRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            await EnsureCertificateIsIssuableAsync(request.CertificateNumber, request.EnrollmentId, request.ResultStatus, null, cancellationToken);
 
-            var entity = new Certificate(
-                request.CertificateNumber,
-                request.EnrollmentId,
-                request.Score,
-                request.GradeValuation,
-                request.ResultStatus,
-                request.IssueDate,
-                request.AccreditationDate,
-                request.IsAccredited);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await EnsureCertificateIsIssuableAsync(request.CertificateNumber, request.EnrollmentId, request.ResultStatus, null, ct);
 
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+                var entity = new Certificate(request.CertificateNumber, request.EnrollmentId, request.Score, request.GradeValuation, request.ResultStatus, request.IssueDate, request.AccreditationDate, request.IsAccredited);
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Create", "Certificate", entity.CertificateId.ToString(), "Success", entity.CertificateNumber, ct);
 
-            var loaded = await repository.GetByIdAsync(entity.CertificateId, cancellationToken);
-            return Map(loaded!);
+                var loaded = await repository.GetByIdAsync(entity.CertificateId, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<CertificateDto?> UpdateAsync(int id, SaveCertificateRequest request, CancellationToken cancellationToken = default)
+        public Task<CertificateDto?> UpdateAsync(int id, SaveCertificateRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
 
-            await EnsureCertificateIsIssuableAsync(request.CertificateNumber, request.EnrollmentId, request.ResultStatus, id, cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return null;
 
-            entity.Update(
-                request.CertificateNumber,
-                request.EnrollmentId,
-                request.Score,
-                request.GradeValuation,
-                request.ResultStatus,
-                request.IssueDate,
-                request.AccreditationDate,
-                request.IsAccredited);
+                await EnsureCertificateIsIssuableAsync(request.CertificateNumber, request.EnrollmentId, request.ResultStatus, id, ct);
 
-            await repository.SaveChangesAsync(cancellationToken);
+                entity.Update(request.CertificateNumber, request.EnrollmentId, request.Score, request.GradeValuation, request.ResultStatus, request.IssueDate, request.AccreditationDate, request.IsAccredited);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Update", "Certificate", id.ToString(), "Success", entity.CertificateNumber, ct);
 
-            var loaded = await repository.GetByIdAsync(id, cancellationToken);
-            return Map(loaded!);
+                var loaded = await repository.GetByIdAsync(id, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
-            var number = entity.CertificateNumber;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null) return false;
+
+                var number = entity.CertificateNumber;
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+                await auditLogService.LogAsync(currentUserService.UserId, "Delete", "Certificate", id.ToString(), "Success", number, ct);
+                return true;
+            }, cancellationToken);
         }
 
         private async Task EnsureCertificateIsIssuableAsync(

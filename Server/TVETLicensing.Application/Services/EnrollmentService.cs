@@ -1,4 +1,4 @@
-﻿using TVETLicensing.Application.DTO;
+using TVETLicensing.Application.DTO;
 using TVETLicensing.Application.Exceptions;
 using TVETLicensing.Application.Interfaces.Repository;
 using TVETLicensing.Application.Interfaces.Service;
@@ -10,8 +10,10 @@ namespace TVETLicensing.Application.Services
     public sealed class EnrollmentService(
         IEnrollmentRepository repository,
         ITraineeRepository traineeRepository,
-        IInstituteProgramRepository instituteProgramRepository)
-        : IEnrollmentService
+        IInstituteProgramRepository instituteProgramRepository,
+        IAuditLogService auditLogService,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork) : IEnrollmentService
     {
         public async Task<IReadOnlyList<EnrollmentDto>> GetAllAsync(int? instituteId = null, int? traineeId = null, CancellationToken cancellationToken = default)
         {
@@ -25,42 +27,118 @@ namespace TVETLicensing.Application.Services
             return item is null ? null : Map(item);
         }
 
-        public async Task<EnrollmentDto> CreateAsync(SaveEnrollmentRequest request, CancellationToken cancellationToken = default)
+        public Task<EnrollmentDto> CreateAsync(
+            SaveEnrollmentRequest request,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            await EnsureReferencesAsync(request.TraineeId, request.InstituteProgramId, null, cancellationToken);
 
-            var entity = new Enrollment(request.TraineeId, request.InstituteProgramId, request.EnrollmentDate, request.CompletionDate, request.AttendedHours, request.Status, request.WithdrawnDate, request.WithdrawalReason);
-            await repository.AddAsync(entity, cancellationToken);
-            await repository.SaveChangesAsync(cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await EnsureReferencesAsync(
+                    request.TraineeId,
+                    request.InstituteProgramId,
+                    null,
+                    ct);
 
-            var loaded = await repository.GetByIdAsync(entity.EnrollmentId, cancellationToken);
-            return Map(loaded!);
+                var entity = new Enrollment(
+                    request.TraineeId,
+                    request.InstituteProgramId,
+                    request.EnrollmentDate,
+                    request.CompletionDate,
+                    request.AttendedHours,
+                    request.Status,
+                    request.WithdrawnDate,
+                    request.WithdrawalReason);
+
+                await repository.AddAsync(entity, ct);
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Create",
+                    "Enrollment",
+                    entity.EnrollmentId.ToString(),
+                    "Success",
+                    null,
+                    ct);
+
+                var loaded = await repository.GetByIdAsync(entity.EnrollmentId, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<EnrollmentDto?> UpdateAsync(int id, SaveEnrollmentRequest request, CancellationToken cancellationToken = default)
+        public Task<EnrollmentDto?> UpdateAsync(
+            int id,
+            SaveEnrollmentRequest request,
+            CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return null;
 
-            await EnsureReferencesAsync(request.TraineeId, request.InstituteProgramId, id, cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null)
+                    return null;
 
-            entity.Update(request.TraineeId, request.InstituteProgramId, request.EnrollmentDate, request.CompletionDate, request.AttendedHours, request.Status, request.WithdrawnDate, request.WithdrawalReason);
-            await repository.SaveChangesAsync(cancellationToken);
+                await EnsureReferencesAsync(
+                    request.TraineeId,
+                    request.InstituteProgramId,
+                    id,
+                    ct);
 
-            var loaded = await repository.GetByIdAsync(id, cancellationToken);
-            return Map(loaded!);
+                entity.Update(
+                    request.TraineeId,
+                    request.InstituteProgramId,
+                    request.EnrollmentDate,
+                    request.CompletionDate,
+                    request.AttendedHours,
+                    request.Status,
+                    request.WithdrawnDate,
+                    request.WithdrawalReason);
+
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Update",
+                    "Enrollment",
+                    id.ToString(),
+                    "Success",
+                    request.Status,
+                    ct);
+
+                var loaded = await repository.GetByIdAsync(id, ct);
+                return Map(loaded!);
+            }, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(
+            int id,
+            CancellationToken cancellationToken = default)
         {
-            var entity = await repository.GetByIdAsync(id, cancellationToken);
-            if (entity is null) return false;
-            repository.Remove(entity);
-            await repository.SaveChangesAsync(cancellationToken);
-            return true;
+            return unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                var entity = await repository.GetByIdAsync(id, ct);
+                if (entity is null)
+                    return false;
+
+                repository.Remove(entity);
+                await repository.SaveChangesAsync(ct);
+
+                await auditLogService.LogAsync(
+                    currentUserService.UserId,
+                    "Delete",
+                    "Enrollment",
+                    id.ToString(),
+                    "Success",
+                    null,
+                    ct);
+
+                return true;
+            }, cancellationToken);
         }
+
 
         private async Task EnsureReferencesAsync(int traineeId, int instituteProgramId, int? excludeEnrollmentId, CancellationToken ct)
         {

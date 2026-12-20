@@ -17,6 +17,7 @@ namespace TVETLicensing.Infrastructure.Configurations
             builder.Property(x => x.Role).HasMaxLength(20).IsRequired();
             builder.HasIndex(x => x.Username).IsUnique();
             builder.HasIndex(x => x.Email).IsUnique();
+            builder.HasIndex(x => new { x.Role, x.IsActive });
         }
     }
 }
