@@ -12,5 +12,7 @@ namespace TVETLicensing.Application.Interfaces.Repository
         Task<IReadOnlyList<User>> GetAllAsync(CancellationToken cancellationToken = default);
         Task AddAsync(User user, CancellationToken cancellationToken = default);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
+        Task<User?> GetByUsernameForAuthenticationAsync(string username, CancellationToken cancellationToken = default);
+        Task<bool> RegisterFailedLoginAsync(int userId, DateTime nowUtc, CancellationToken cancellationToken = default);
     }
 }

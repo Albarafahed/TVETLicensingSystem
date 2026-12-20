@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IInstituteRepository, InstituteRepository>();
         services.AddScoped<ITrainerRepository, TrainerRepository>();
         services.AddScoped<ITrainingProgramRepository, TrainingProgramRepository>();
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IFeeBondRepository, FeeBondRepository>();
 
         // Application Services
+        services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IInstituteService, InstituteService>();
         services.AddScoped<ITrainerService, TrainerService>();

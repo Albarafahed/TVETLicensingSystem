@@ -32,5 +32,17 @@ namespace TVETLicensing.Infrastructure.Repositories
 
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
             => db.SaveChangesAsync(cancellationToken);
+        public Task<User?> GetByUsernameForAuthenticationAsync(string username, CancellationToken cancellationToken = default)
+    => db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Username == username, cancellationToken);
+        public async Task<bool> RegisterFailedLoginAsync(int userId, DateTime nowUtc, CancellationToken cancellationToken = default)
+        {
+            var affected = await db.Users
+                .Where(x => x.UserId == userId && x.IsActive && (!x.LockoutEndUtc.HasValue || x.LockoutEndUtc <= nowUtc))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.LockoutEndUtc, x => x.FailedLoginCount + 1 >= User.MaxFailedLoginAttempts ? nowUtc.Add(User.LockoutDuration) : x.LockoutEndUtc)
+                    .SetProperty(x => x.FailedLoginCount, x => x.FailedLoginCount + 1 >= User.MaxFailedLoginAttempts ? 0 : x.FailedLoginCount + 1), cancellationToken);
+
+            return affected == 1;
+        }
     }
 }

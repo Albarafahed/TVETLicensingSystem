@@ -13,6 +13,7 @@ namespace TVETLicensing.Infrastructure.Configurations
             builder.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
             builder.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
             builder.HasIndex(x => x.TokenHash).IsUnique();
+            builder.HasIndex(x => new { x.UserId, x.RevokedAtUtc, x.ExpiresAtUtc });
             builder.HasOne(x => x.User)
                 .WithMany(u => u.RefreshTokens)
                 .HasForeignKey(x => x.UserId)

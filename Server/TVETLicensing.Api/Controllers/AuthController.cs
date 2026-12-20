@@ -10,6 +10,7 @@ namespace TVETLicensing.Api.Controllers
     [ApiController]
     public sealed class AuthController(IAuthService authService) : ControllerBase
     {
+        [EnableRateLimiting("RegisterPolicy")]
         [HttpPost("Register")]
         [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -23,6 +24,7 @@ namespace TVETLicensing.Api.Controllers
             return StatusCode(StatusCodes.Status201Created, result);
         }
 
+        [EnableRateLimiting("LoginPolicy")]
         [HttpPost("Login")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status401Unauthorized)]
