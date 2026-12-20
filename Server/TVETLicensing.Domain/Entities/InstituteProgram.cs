@@ -39,7 +39,7 @@ public sealed class InstituteProgram
 
     private static void ValidateDates(DateOnly licenseDate, DateOnly? expiryDate)
     {
-        if (expiryDate.HasValue && expiryDate.Value < licenseDate)
+        if (expiryDate.HasValue && expiryDate.Value <= licenseDate)
             throw new ArgumentException("License expiry date cannot be earlier than license date.", nameof(expiryDate));
     }
 }
