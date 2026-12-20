@@ -10,21 +10,15 @@ internal static class Program
         ApplicationConfiguration.Initialize();
 
         // Show unexpected UI-thread exceptions to the user instead of crashing silently.
-        System.Windows.Forms.Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        System.Windows.Forms.Application.ThreadException += (_, args) =>
-        {
-            MessageBox.Show(
-                $"حدث خطأ غير متوقع:\n{args.Exception.Message}",
-                "خطأ",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-        };
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, args) =>
+            Msg.Error($"حدث خطأ غير متوقع:\n{args.Exception.Message}");
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             if (args.ExceptionObject is Exception ex)
-                MessageBox.Show($"خطأ فادح:\n{ex.Message}", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Msg.Error($"خطأ فادح:\n{ex.Message}");
         };
 
-        System.Windows.Forms.Application.Run(new frmLogin());
+        Application.Run(new frmLogin());
     }
 }
