@@ -1,23 +1,36 @@
-# 🏫 TVET Licensing System
+<div align="center">
 
-<p align="center">
+  <h1>🏫 TVET Licensing System</h1>
 
-![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
-![C#](https://img.shields.io/badge/C%23-Backend-239120?style=for-the-badge&logo=csharp&logoColor=white)
-![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-Web_API-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
-![Windows Forms](https://img.shields.io/badge/Windows_Forms-Desktop-0078D4?style=for-the-badge&logo=windows&logoColor=white)
-![SQL Server](https://img.shields.io/badge/SQL_Server-Database-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)
-![Entity Framework Core](https://img.shields.io/badge/Entity_Framework_Core-ORM-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
-![Clean Architecture](https://img.shields.io/badge/Clean_Architecture-Architecture-2C3E50?style=for-the-badge)
+  <p>
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/dotnetcore/dotnetcore-original.svg" alt=".NET 10" width="44" height="44" title=".NET 10" />&nbsp;&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/csharp/csharp-original.svg" alt="C#" width="44" height="44" title="C#" />&nbsp;&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/windows8/windows8-original.svg" alt="Windows Forms" width="44" height="44" title="Windows Forms" />&nbsp;&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/microsoftsqlserver/microsoftsqlserver-plain.svg" alt="SQL Server" width="44" height="44" title="SQL Server" />&nbsp;&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/swagger/swagger-original.svg" alt="Swagger" width="44" height="44" title="Swagger / OpenAPI" />&nbsp;&nbsp;&nbsp;
+    <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/visualstudio/visualstudio-plain.svg" alt="Visual Studio" width="44" height="44" title="Visual Studio" />
+  </p>
 
-</p>
+  <p>
+    <img src="https://img.shields.io/badge/.NET_10-0B192C?style=flat-square" alt=".NET 10" />
+    <img src="https://img.shields.io/badge/C%23-0B192C?style=flat-square" alt="C#" />
+    <img src="https://img.shields.io/badge/ASP.NET_Core_API-0B192C?style=flat-square" alt="ASP.NET Core Web API" />
+    <img src="https://img.shields.io/badge/Windows_Forms-0B192C?style=flat-square" alt="Windows Forms" />
+    <img src="https://img.shields.io/badge/SQL_Server-0B192C?style=flat-square" alt="SQL Server" />
+    <img src="https://img.shields.io/badge/EF_Core-0B192C?style=flat-square" alt="EF Core" />
+    <img src="https://img.shields.io/badge/Clean_Architecture-0891B2?style=flat-square" alt="Clean Architecture" />
+  </p>
 
-<p align="center">
+  <p>
+    <a href="https://github.com/Albarafahed/TVETLicensingSystem">
+      <img src="https://img.shields.io/badge/GitHub-Repository-0891B2?style=for-the-badge&logo=github&logoColor=white&labelColor=0B192C" alt="GitHub Repository" />
+    </a>
+    <a href="https://github.com/Albarafahed/TVETLicensingSystem/stargazers">
+      <img src="https://img.shields.io/github/stars/Albarafahed/TVETLicensingSystem?style=for-the-badge&logo=github&logoColor=06B6D4&label=Stars&labelColor=0B192C&color=164E63" alt="GitHub Stars" />
+    </a>
+  </p>
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?style=flat&logo=github)](https://github.com/Albarafahed/TVETLicensingSystem)
-[![GitHub Stars](https://img.shields.io/github/stars/Albarafahed/TVETLicensingSystem?style=flat&logo=github&label=Stars)](https://github.com/Albarafahed/TVETLicensingSystem/stargazers)
-
-</p>
+</div>
 
 A centralized **Training and Vocational Education and Training (TVET) Licensing Management System** designed to manage training institutes, trainers, trainees, training programs, enrollments, certificates, and financial records through a structured and secure software architecture.
 
